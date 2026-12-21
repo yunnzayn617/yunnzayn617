@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TNT 周邊日曆</title>
+  <style>
+    body{margin:0;font-family:system-ui,sans-serif;background:#ebe3cb;color:#382c16}
+    header{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:12px 16px;background:#dfd4b4;border-bottom:1px solid #b8a572}
+    nav,.auth{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+    button,input,select{padding:7px 10px;border-radius:6px;border:1px solid #b8a572;background:#f3ecda;color:#382c16}
+    button{cursor:pointer}
+    button.active,button.primary{background:#b45309;color:#fff;border-color:#b45309}
+    main{max-width:1040px;margin:16px auto;padding:0 12px;display:grid;gap:14px}
+    .card{background:#dfd4b4;border:1px solid #b8a572;border-radius:10px;padding:14px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+    .item{background:#f3ecda;border:1px solid #b8a572;border-radius:8px;padding:10px;display:grid;gap:6px}
+    .thumb{width:100%;height:180px;border-radius:6px;background:#d5c79e;display:flex;align-items:center;justify-content:center;overflow:hidden;font-weight:700}
+    .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+    .progress-box{background:#ebe3cb;border:1px solid #b8a572;border-radius:6px;padding:7px 8px;font-size:12px;display:grid;gap:5px}
+    .progress-done{background:#dcfce7;border-color:#15803d;color:#14532d;font-weight:600}
+    .cal-dow,.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+    .cal-dow{margin-bottom:6px;text-align:center;font-size:12px;color:#6b5b3b;font-weight:600}
+    .day{min-height:112px;background:#f3ecda;border:1px solid #b8a572;border-radius:6px;padding:6px;font-size:12px;display:flex;flex-direction:column;gap:4px;min-width:0}
+    .day.empty{background:#e4d9bc;opacity:.6}
+    .cal-item{display:flex;flex-direction:column;gap:4px;background:#dfd4b4;border:1px solid #b8a572;border-radius:5px;padding:4px;min-width:0}
+    .cal-item img,.cal-thumb-empty{width:100%;height:68px;object-fit:cover;border-radius:4px;display:block}
+    .cal-thumb-empty{background:#d5c79e;display:flex;align-items:center;justify-content:center;font-size:10px;color:#6b5b3b}
+    .cal-item span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis;word-break:break-all;line-height:1.25;font-size:11px}
+    .prog-table{width:100%;border-collapse:collapse;background:#f3ecda;border-radius:8px;overflow:hidden;font-size:13px}
+    .prog-table th,.prog-table td{border:1px solid #b8a572;padding:8px;text-align:left}
+    .prog-table th{background:#e4d9bc}
+    .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:center}
+    .upload-btn{display:inline-flex;align-items:center;justify-content:center;padding:7px 10px;border-radius:6px;border:1px dashed #b45309;background:#f3ecda;cursor:pointer;font-size:13px}
+    .preview-img{width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid #b8a572;display:none}
+    .ver{font-size:11px;padding:2px 6px;border-radius:4px;background:#d5c79e;border:1px solid #b8a572}
+    .pending-card{background:#f3ecda;border:1px solid #b8a572;border-radius:8px;padding:10px;display:grid;gap:6px}
+    .muted{color:#6b5b3b;font-size:12px}
+    .msg{color:#9a3412;font-size:12px;font-weight:600;min-height:18px}
+    #authBox{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:99}
+    #authBox.show{display:flex}
+    #authBox form{background:#dfd4b4;border:1px solid #b8a572;border-radius:10px;padding:16px;width:300px;display:grid;gap:8px}
+  </style>
+</head>
+<body>
+  <header>
+    <nav id="tabs">
+      <button type="button" data-tab="upcoming">即將上新</button>
+      <button type="button" data-tab="hot">熱賣中</button>
+      <button type="button" data-tab="archive">上新紀錄</button>
+      <button type="button" class="active" data-tab="shipping">發貨日曆</button>
+      <button type="button" data-tab="profile">我的主頁</button>
+    </nav>
+    <div class="auth">
+      <span class="ver">v21-stable</span>
+      <button type="button" id="notifBtn">通知 (<span id="unread">0</span>)</button>
+      <span id="userLabel">未登入</span>
+      <button type="button" class="primary" id="openAuth">登入/註冊</button>
+      <button type="button" id="logoutBtn" style="display:none">登出</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="msg" id="toast"></div>
+
+    <section class="card" id="catalogCard" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 id="title" style="margin:0">即將上新</h3>
+        <select id="memberFilter">
+          <option value="">全部成員</option>
+          <option value="團款">團款</option><option value="馬嘉祺">馬嘉祺</option><option value="丁程鑫">丁程鑫</option>
+          <option value="宋亞軒">宋亞軒</option><option value="劉耀文">劉耀文</option><option value="張真源">張真源</option>
+          <option value="嚴浩翔">嚴浩翔</option><option value="賀峻霖">賀峻霖</option>
+        </select>
+      </div>
+      <div class="grid" id="list"></div>
+    </section>
+
+    <section class="card" id="calCard">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <button type="button" id="prevM">上月</button>
+        <h3 id="calTitle" style="margin:0">2026 / 12 發貨日曆</h3>
+        <button type="button" id="nextM">下月</button>
+      </div>
+      <div class="cal-dow"><div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div></div>
+      <div class="cal" id="calGrid"></div>
+
+      <div style="margin-top:14px">
+        <h4 style="margin:0 0 8px">發貨進度欄（大家皆可更新）</h4>
+        <div id="progressBoard"></div>
+      </div>
+    </section>
+
+    <section class="card" id="profileCard" style="display:none">
+      <h3 style="margin-top:0">我的主頁</h3>
+      <div id="submitBox" style="display:none;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #b8a572">
+        <h4 id="submitTitle" style="margin:0 0 8px">新增周邊</h4>
+        <form class="form-grid" id="addForm">
+          <input name="title" placeholder="品項名稱" required />
+          <select name="member">
+            <option value="團款">團款</option><option value="馬嘉祺">馬嘉祺</option><option value="丁程鑫">丁程鑫</option>
+            <option value="宋亞軒">宋亞軒</option><option value="劉耀文">劉耀文</option><option value="張真源">張真源</option>
+            <option value="嚴浩翔">嚴浩翔</option><option value="賀峻霖">賀峻霖</option>
+          </select>
+          <select name="stage">
+            <option value="upcoming">即將上新</option><option value="hot">熱賣中</option><option value="archive">上新紀錄</option>
+          </select>
+          <input type="date" name="shipDate" />
+          <input name="shipProgress" placeholder="發貨進度（如：2026-11-15 付款 或 已發完）" />
+          <label class="upload-btn">上傳圖片 <input type="file" id="imgFile" accept="image/*" style="display:none" /></label>
+          <button type="submit" class="primary" id="submitBtn">新增</button>
+        </form>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+          <img id="imgPreview" class="preview-img" alt="1:1 預覽" />
+          <span class="muted" id="imgStatus"></span>
+        </div>
+      </div>
+
+      <div id="adminBox" style="display:none;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #b8a572">
+        <h4 style="margin:0 0 8px">站長審批佇列</h4>
+        <div id="pendingList" style="display:grid;gap:8px"></div>
+        <h4 style="margin:14px 0 8px">編輯已上架品項</h4>
+        <form class="form-grid" id="editForm">
+          <select id="editSelect"></select>
+          <input id="editTitle" placeholder="編輯品項名稱" />
+          <select id="editStage">
+            <option value="upcoming">即將上新</option><option value="hot">熱賣中</option><option value="archive">上新紀錄</option>
+          </select>
+          <select id="editShip">
+            <option value="pending">待發貨</option><option value="shipped">已發貨</option>
+          </select>
+          <input type="date" id="editDate" />
+          <input id="editProgress" placeholder="發貨進度（如：2026-11-15 付款 或 已發完）" />
+          <button type="submit" class="primary">儲存編輯</button>
+        </form>
+      </div>
+
+      <div id="mySubmissions" style="margin-bottom:12px"></div>
+      <div id="myPurchases">請先登入查看個人購買紀錄。</div>
+    </section>
+
+    <section class="card" id="notifCard" style="display:none">
+      <h3 style="margin-top:0">發貨通知</h3>
+      <div id="notifList"></div>
+    </section>
+  </main>
+
+  <div id="authBox">
+    <form id="authForm">
+      <div style="display:flex;gap:6px">
+        <button type="button" id="mLogin" class="active">登入</button>
+        <button type="button" id="mReg">註冊</button>
+      </div>
+      <input id="uInput" placeholder="帳號" required />
+      <input id="pInput" type="password" placeholder="密碼" required />
+      <div style="display:flex;justify-content:space-between">
+        <button type="button" id="closeAuth">取消</button>
+        <button type="submit" class="primary" id="authOk">送出</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    (function () {
+      var KEY = "tnt_cal_v21", OWNER = "immelody_y7", PW = "585shock139";
+      var STAGE = { upcoming: "即將上新", hot: "熱賣中", archive: "上新紀錄" };
+      var db = { user: null, users: [{ u: OWNER, p: PW }], merch: [], pendingMerch: [], purchases: [], notifs: [] };
+      try {
+        var raw = localStorage.getItem(KEY);
+        if (raw) {
+          var p = JSON.parse(raw);
+          if (p && Array.isArray(p.merch)) {
+            db.user = p.user || null;
+            if (Array.isArray(p.users)) db.users = p.users;
+            db.merch = p.merch;
+            db.pendingMerch = Array.isArray(p.pendingMerch) ? p.pendingMerch : [];
+            db.purchases = Array.isArray(p.purchases) ? p.purchases : [];
+            db.notifs = Array.isArray(p.notifs) ? p.notifs : [];
+          }
+        }
+      } catch (e) {}
+
+      var tab = "shipping", mode = "login", showNotif = false, calYear = 2026, calMonth = 11, uploaded = "";
+      function toast(t) { var el = document.getElementById("toast"); if (el) el.textContent = t || ""; }
+      function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { toast("圖片太大，請改選較小的圖片"); return false; } }
+      function isOwner() { return Boolean(db.user && db.user.toLowerCase() === OWNER.toLowerCase()); }
+      function esc(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+      function normKey(title, member) { return String(member || "").trim().toLowerCase() + "::" + String(title || "").trim().toLowerCase().replace(/\s+/g, ""); }
+      function isDuplicate(title, member, ignoreId) {
+        var t = normKey(title, member), i;
+        for (i = 0; i < db.merch.length; i++) if (normKey(db.merch[i].title, db.merch[i].member) === t) return true;
+        for (i = 0; i < db.pendingMerch.length; i++) if (db.pendingMerch[i].id !== ignoreId && normKey(db.pendingMerch[i].title, db.pendingMerch[i].member) === t) return true;
+        return false;
+      }
+
+      function drawCal() {
+        var grid = document.getElementById("calGrid"), title = document.getElementById("calTitle");
+        if (!grid || !title) return;
+        var first = new Date(calYear, calMonth, 1).getDay(), days = new Date(calYear, calMonth + 1, 0).getDate();
+        title.textContent = calYear + " / " + (calMonth + 1) + " 發貨日曆";
+        var out = [], i, d, j, key, cells, x, label, media;
+        for (i = 0; i < first; i++) out.push('<div class="day empty"></div>');
+        for (d = 1; d <= days; d++) {
+          key = calYear + "-" + (calMonth + 1 < 10 ? "0" + (calMonth + 1) : (calMonth + 1)) + "-" + (d < 10 ? "0" + d : d);
+          cells = "";
+          for (j = 0; j < db.merch.length; j++) {
+            x = db.merch[j];
+            if (x && x.shipDate === key) {
+              label = (x.title || "") + (x.shipProgress ? " · " + x.shipProgress : "");
+              media = x.image ? '<img src="' + esc(x.image) + '" alt="">' : '<div class="cal-thumb-empty">1:1 無圖</div>';
+              cells += '<div class="cal-item">' + media + '<span title="' + esc(label) + '">' + esc(label) + "</span></div>";
+            }
+          }
+          out.push('<div class="day"><b>' + d + "</b>" + cells + "</div>");
+        }
+        grid.innerHTML = out.join("");
+      }
+
+      function renderProgressBoard() {
+        var board = document.getElementById("progressBoard");
+        if (!board) return;
+        if (!db.merch.length) {
+          board.innerHTML = '<div class="muted">尚無已上架周邊。登入後可在「我的主頁」新增周邊（一般會員提交後由站長審批）。</div>';
+          return;
+        }
+        var rows = [], i, m, prog, done;
+        for (i = 0; i < db.merch.length; i++) {
+          m = db.merch[i];
+          prog = m.shipProgress || "尚未填寫";
+          done = prog.indexOf("已發完") !== -1;
+          rows.push('<tr>' +
+            '<td>' + esc(m.member) + ' - <b>' + esc(m.title) + '</b></td>' +
+            '<td>' + esc(m.shipDate || "-") + '</td>' +
+            '<td class="' + (done ? "progress-done" : "") + '">' + esc(prog) + '</td>' +
+            '<td><button type="button" data-prog="' + esc(m.id) + '">更新進度</button> <button type="button" data-done="' + esc(m.id) + '">已發完</button></td>' +
+          '</tr>');
+        }
+        board.innerHTML = '<table class="prog-table"><thead><tr><th>周邊</th><th>發貨日</th><th>發貨進度</th><th>操作</th></tr></thead><tbody>' + rows.join("") + '</tbody></table>';
+      }
+
+      function syncVisibility() {
+        var owner = isOwner();
+        document.getElementById("userLabel").textContent = db.user ? (owner ? db.user + " (站長)" : db.user) : "未登入";
+        document.getElementById("openAuth").style.display = db.user ? "none" : "inline-block";
+        document.getElementById("logoutBtn").style.display = db.user ? "inline-block" : "none";
+        document.getElementById("catalogCard").style.display = (tab === "shipping" || tab === "profile") ? "none" : "block";
+        document.getElementById("calCard").style.display = (tab === "shipping") ? "block" : "none";
+        document.getElementById("profileCard").style.display = (tab === "profile") ? "block" : "none";
+        document.getElementById("notifCard").style.display = showNotif ? "block" : "none";
+        document.getElementById("submitBox").style.display = db.user ? "block" : "none";
+        document.getElementById("submitTitle").textContent = owner ? "新增周邊（站長直接上架）" : "提交新周邊（需站長審批）";
+        document.getElementById("submitBtn").textContent = owner ? "直接上架" : "送出審批";
+        document.getElementById("adminBox").style.display = owner ? "block" : "none";
+      }
+
+      function renderLists() {
+        var owner = isOwner(), i, unread = 0, f = document.getElementById("memberFilter").value;
+        for (i = 0; i < db.notifs.length; i++) if (!db.notifs[i].read) unread++;
+        document.getElementById("unread").textContent = unread;
+        document.getElementById("title").textContent = STAGE[tab] || "";
+        renderProgressBoard();
+
+        var items = [];
+        for (i = 0; i < db.merch.length; i++) {
+          var m = db.merch[i];
+          if (m.stage === tab && (!f || m.member === f)) {
+            var prog = m.shipProgress || "尚未填寫", done = prog.indexOf("已發完") !== -1;
+            items.push('<div class="item"><div class="thumb">' + (m.image ? '<img src="' + esc(m.image) + '" alt="">' : "1:1 無圖片") + "</div>" +
+              "<strong>" + esc(m.title) + '</strong><div class="muted">' + esc(m.member) + "｜發貨日：" + esc(m.shipDate || "-") + "</div>" +
+              '<div class="progress-box ' + (done ? "progress-done" : "") + '"><div>發貨進度：' + esc(prog) + '</div><div style="display:flex;gap:4px;flex-wrap:wrap">' +
+              '<button type="button" data-prog="' + esc(m.id) + '">更新進度</button><button type="button" data-done="' + esc(m.id) + '">已發完</button>' +
+              (owner ? '<button type="button" data-del="' + esc(m.id) + '">刪除</button>' : "") + "</div></div></div>");
+          }
+        }
+        document.getElementById("list").innerHTML = items.join("") || "尚無品項";
+
+        if (owner) {
+          var pendHtml = [];
+          for (i = 0; i < db.pendingMerch.length; i++) {
+            var p = db.pendingMerch[i];
+            pendHtml.push('<div class="pending-card"><div><b>' + esc(p.title) + '</b> <span class="muted">(' + esc(p.member) + '｜' + esc(STAGE[p.stage] || p.stage) + ')</span></div>' +
+              '<div class="muted">提交者：' + esc(p.submittedBy || "客戶") + '｜發貨日：' + esc(p.shipDate || "-") + '｜發貨進度：' + esc(p.shipProgress || "未填寫") + '</div>' +
+              '<div style="display:flex;gap:6px"><button type="button" class="primary" data-approve="' + esc(p.id) + '">核准上架</button><button type="button" data-reject="' + esc(p.id) + '">駁回</button></div></div>');
+          }
+          document.getElementById("pendingList").innerHTML = pendHtml.join("") || '<div class="muted">目前沒有待審批的周邊。</div>';
+          var sel = document.getElementById("editSelect"), prev = sel.value, opts = [];
+          for (i = 0; i < db.merch.length; i++) opts.push('<option value="' + esc(db.merch[i].id) + '">' + esc(db.merch[i].title) + "</option>");
+          sel.innerHTML = opts.join("");
+          if (db.merch.length) {
+            var target = db.merch[0], k;
+            for (k = 0; k < db.merch.length; k++) if (db.merch[k].id === prev) target = db.merch[k];
+            sel.value = target.id;
+            document.getElementById("editTitle").value = target.title;
+            document.getElementById("editStage").value = target.stage;
+            document.getElementById("editShip").value = target.shipStatus;
+            document.getElementById("editDate").value = target.shipDate || "";
+            document.getElementById("editProgress").value = target.shipProgress || "";
+          }
+        }
+        var nHtml = [];
+        for (i = 0; i < db.notifs.length; i++) nHtml.push("<div>" + (db.notifs[i].read ? "" : "🔴 ") + esc(db.notifs[i].t) + "</div>");
+        document.getElementById("notifList").innerHTML = nHtml.join("") || "尚無通知";
+      }
+
+      function compressSquare(file, cb) {
+        var fr = new FileReader();
+        fr.onload = function () {
+          var im = new Image();
+          im.onload = function () {
+            var side = Math.min(im.width, im.height);
+            var sx = Math.floor((im.width - side) / 2), sy = Math.floor((im.height - side) / 2);
+            var c = document.createElement("canvas"); c.width = 640; c.height = 640;
+            c.getContext("2d").drawImage(im, sx, sy, side, side, 0, 0, 640, 640);
+            cb(c.toDataURL("image/jpeg", 0.75));
+          };
+          im.src = fr.result;
+        };
+        fr.readAsDataURL(file);
+      }
+
+      function setPreview(url, text) {
+        var img = document.getElementById("imgPreview"), st = document.getElementById("imgStatus");
+        if (url) { img.src = url; img.style.display = "block"; } else { img.removeAttribute("src"); img.style.display = "none"; }
+        if (st) st.textContent = text || "";
+      }
+
+      function handleProgressClick(e) {
+        var b = e.target.closest ? e.target.closest("button") : null; if (!b) return;
+        var progId = b.getAttribute("data-prog"), doneId = b.getAttribute("data-done"), delId = b.getAttribute("data-del"), i, m = null;
+        if (progId) {
+          for (i = 0; i < db.merch.length; i++) if (db.merch[i].id === progId) m = db.merch[i];
+          if (!m) return;
+          var nextProg = prompt("輸入發貨進度（付款時間或「已發完」）：", m.shipProgress || "");
+          if (nextProg === null) return;
+          m.shipProgress = String(nextProg).trim();
+          if (m.shipProgress.indexOf("已發完") !== -1) m.shipStatus = "shipped";
+          db.notifs.unshift({ t: m.title + " 發貨進度更新：" + (m.shipProgress || "未填寫"), read: false });
+          save(); drawCal(); renderLists(); toast("已更新發貨進度");
+        } else if (doneId) {
+          for (i = 0; i < db.merch.length; i++) if (db.merch[i].id === doneId) m = db.merch[i];
+          if (!m) return;
+          m.shipProgress = "已發完"; m.shipStatus = "shipped"; db.notifs.unshift({ t: m.title + " 已發完", read: false });
+          save(); drawCal(); renderLists(); toast("已標記為已發完");
+        } else if (delId && isOwner()) {
+          var next = []; for (i = 0; i < db.merch.length; i++) if (db.merch[i].id !== delId) next.push(db.merch[i]);
+          db.merch = next; save(); drawCal(); renderLists(); toast("已刪除品項");
+        }
+      }
+
+      document.getElementById("tabs").addEventListener("click", function (e) {
+        var b = e.target.closest ? e.target.closest("button[data-tab]") : null; if (!b) return;
+        var btns = document.querySelectorAll("#tabs button"), i;
+        for (i = 0; i < btns.length; i++) btns[i].className = "";
+        b.className = "active"; tab = b.getAttribute("data-tab");
+        syncVisibility(); if (tab === "shipping") drawCal(); renderLists();
+      });
+      document.getElementById("memberFilter").addEventListener("change", renderLists);
+      document.getElementById("prevM").addEventListener("click", function () { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } drawCal(); });
+      document.getElementById("nextM").addEventListener("click", function () { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } drawCal(); });
+      document.getElementById("notifBtn").addEventListener("click", function () {
+        showNotif = !showNotif; for (var i = 0; i < db.notifs.length; i++) db.notifs[i].read = true;
+        save(); syncVisibility(); renderLists();
+      });
+
+      var authBox = document.getElementById("authBox");
+      document.getElementById("openAuth").addEventListener("click", function () { authBox.className = "show"; });
+      document.getElementById("closeAuth").addEventListener("click", function () { authBox.className = ""; });
+      document.getElementById("logoutBtn").addEventListener("click", function () { db.user = null; save(); syncVisibility(); renderLists(); toast("已登出"); });
+      document.getElementById("mLogin").addEventListener("click", function () { mode = "login"; this.className = "active"; document.getElementById("mReg").className = ""; document.getElementById("authOk").textContent = "登入"; });
+      document.getElementById("mReg").addEventListener("click", function () { mode = "reg"; this.className = "active"; document.getElementById("mLogin").className = ""; document.getElementById("authOk").textContent = "註冊"; });
+      document.getElementById("authForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var u = document.getElementById("uInput").value.trim(), p = document.getElementById("pInput").value, i, found = null;
+        if (mode === "reg") {
+          for (i = 0; i < db.users.length; i++) if (db.users[i].u.toLowerCase() === u.toLowerCase()) found = db.users[i];
+          if (u.toLowerCase() === OWNER || found) return toast("帳號不可用或已存在");
+          db.users.push({ u: u, p: p }); db.user = u;
+        } else {
+          for (i = 0; i < db.users.length; i++) if (db.users[i].u.toLowerCase() === u.toLowerCase() && db.users[i].p === p) found = db.users[i];
+          if (!found) return toast("帳號或密碼錯誤");
+          db.user = found.u;
+        }
+        save(); authBox.className = ""; e.target.reset(); syncVisibility(); renderLists(); toast("已登入：" + db.user);
+      });
+
+      document.getElementById("imgFile").addEventListener("change", function (e) {
+        var f = e.target.files && e.target.files[0];
+        if (f) compressSquare(f, function (d) { uploaded = d; setPreview(d, "已裁切為 1:1 正方形：" + f.name); });
+      });
+      document.getElementById("addForm").addEventListener("submit", function (e) {
+        e.preventDefault(); if (!db.user) return toast("請先登入");
+        var fd = new FormData(e.target), title = String(fd.get("title") || "").trim(), member = String(fd.get("member") || "團款");
+        if (!title) return;
+        if (isDuplicate(title, member)) return toast("這個成員已有同名周邊，不能重複添加");
+        var prog = String(fd.get("shipProgress") || "").trim();
+        var item = { id: String(Date.now()), title: title, member: member, stage: String(fd.get("stage") || "upcoming"), shipDate: String(fd.get("shipDate") || ""), shipProgress: prog, shipStatus: prog.indexOf("已發完") !== -1 ? "shipped" : "pending", image: uploaded, submittedBy: db.user };
+        if (isOwner()) { db.merch.unshift(item); if (!save()) { db.merch.shift(); return; } toast("已直接上架"); }
+        else { db.pendingMerch.unshift(item); if (!save()) { db.pendingMerch.shift(); return; } db.notifs.unshift({ t: "新周邊投稿待審批：" + member + " - " + title, read: false }); save(); toast("已送出審批"); }
+        uploaded = ""; document.getElementById("imgFile").value = ""; setPreview("", ""); e.target.reset(); drawCal(); renderLists();
+      });
+      document.getElementById("pendingList").addEventListener("click", function (e) {
+        if (!isOwner()) return;
+        var b = e.target.closest ? e.target.closest("button") : null; if (!b) return;
+        var appId = b.getAttribute("data-approve"), rejId = b.getAttribute("data-reject"), i, idx = -1, p = null;
+        if (appId) {
+          for (i = 0; i < db.pendingMerch.length; i++) if (db.pendingMerch[i].id === appId) { idx = i; p = db.pendingMerch[i]; break; }
+          if (!p || isDuplicate(p.title, p.member, p.id)) return toast("無法核准（已存在同名周邊）");
+          db.pendingMerch.splice(idx, 1); db.merch.unshift(p); db.notifs.unshift({ t: "已核准上架：" + p.member + " - " + p.title, read: false });
+          save(); drawCal(); renderLists(); toast("已核准上架");
+        } else if (rejId) {
+          for (i = 0; i < db.pendingMerch.length; i++) if (db.pendingMerch[i].id === rejId) { idx = i; p = db.pendingMerch[i]; break; }
+          if (!p) return;
+          db.pendingMerch.splice(idx, 1); save(); renderLists(); toast("已駁回投稿");
+        }
+      });
+      document.getElementById("editForm").addEventListener("submit", function (e) {
+        e.preventDefault(); if (!isOwner()) return;
+        var id = document.getElementById("editSelect").value, m = null, i;
+        for (i = 0; i < db.merch.length; i++) if (db.merch[i].id === id) m = db.merch[i];
+        if (!m) return;
+        var prev = m.shipStatus;
+        m.title = document.getElementById("editTitle").value.trim() || m.title;
+        m.stage = document.getElementById("editStage").value;
+        m.shipStatus = document.getElementById("editShip").value;
+        m.shipDate = document.getElementById("editDate").value;
+        m.shipProgress = document.getElementById("editProgress").value.trim();
+        if (m.shipProgress.indexOf("已發完") !== -1) m.shipStatus = "shipped";
+        if (prev !== "shipped" && m.shipStatus === "shipped") db.notifs.unshift({ t: m.title + " 已發貨", read: false });
+        save(); drawCal(); renderLists(); toast("已更新品項");
+      });
+      document.getElementById("list").addEventListener("click", handleProgressClick);
+      document.getElementById("progressBoard").addEventListener("click", handleProgressClick);
+
+      syncVisibility();
+      drawCal();
+      renderLists();
+    })();
+  </script>
+</body>
+</html>
